@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>St. Catherine Cave Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: none;
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: none;
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: none;
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+
+</style>
+<style>
+/* VOICE: a friendly field guide for curious neighbors, plain and exact
+   IDEA: a park-service trail guide: numbered stops, one clear story, the map does the showing
+   PICTURE: the lidar hillshade, glowing where caves are likely; an air-photo-to-laser reveal
+   COLOUR and TYPE: white margin, ink, inferno orange for likelihood, cliff red; Public Sans
+   LAYOUT: map fills the screen, story panel at left; on phones the map sits on top with a stepper */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141819);--ink:light-dark(#1b2122,#e7ebea);--mute:light-dark(#5d6869,#9aa6a6);--rule:light-dark(#e2e6e5,#2a3132);--acc:#e8590c;--chip:light-dark(#f3f5f4,#1d2324)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100%}
+aside{overflow-y:auto;border-right:1px solid var(--rule);padding:20px 22px 40px}
+#map{height:100%;background:#d9dcd8}
+.kick{font-size:13px;color:var(--mute);margin:0 0 6px}
+h1{font-size:34px;line-height:1.05;margin:0 0 12px;font-weight:800;text-wrap:balance}
+h2{font-size:17px;margin:0;font-weight:700}
+p{margin:0 0 10px}.mute{color:var(--mute);font-size:13px}
+#story h3{font-size:24px;line-height:1.12;margin:6px 0 10px;text-wrap:balance}
+.tstep{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:18px}
+.dots{display:flex;gap:4px;flex-wrap:wrap}.dots button{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:var(--rule);cursor:pointer}.dots button.on{background:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.stats div{background:var(--chip);border-radius:10px;padding:10px}
+.stats b{display:block;font-size:clamp(22px,6vw,28px);line-height:1.05;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mute);line-height:1.25;display:block;margin-top:2px}
+.slider{margin:12px 0 4px}.slider input{width:100%;accent-color:var(--acc);height:28px}
+.slider .rampl{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.clues{display:grid;gap:10px;margin:12px 0;padding:0;list-style:none}
+.clues li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;font-size:15px}
+.clues svg{width:40px;height:40px}
+.crit{display:grid;gap:9px;margin:12px 0}
+.crow{display:grid;grid-template-columns:22px minmax(0,1fr) 96px;gap:8px;align-items:center;font-size:14px}
+.crow .ok{font-weight:800;text-align:center;color:var(--acc)}
+.crow .m{height:6px;border-radius:3px;background:var(--rule);margin-top:4px;overflow:hidden}.crow .m i{display:block;height:100%;background:var(--acc)}
+.crow span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.fig svg,.prof svg{width:100%;height:auto;display:block}
+.fig text{font:12px "Public Sans",sans-serif;fill:#1b2122}
+.prof text{font:11px "Public Sans",sans-serif;fill:var(--mute)}
+.fig{background:#eef3f7;border-radius:10px;overflow:hidden;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{font:600 13px "Public Sans",sans-serif;min-height:34px;padding:4px 11px;border-radius:17px;border:1px solid var(--rule);background:var(--chip);color:var(--ink);cursor:pointer}
+.tnav{display:flex;gap:8px;margin-top:16px;position:sticky;bottom:-40px;background:var(--bg);padding:10px 0}
+.tnav button{flex:1;min-height:48px;border-radius:10px;border:1px solid var(--rule);background:var(--chip);color:var(--ink);font:700 16px "Public Sans",sans-serif;cursor:pointer}
+.tnav button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tnav button:disabled{opacity:.35;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tip{font-size:14px;background:var(--chip);border-radius:8px;padding:10px 12px;margin-top:12px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:10px 0 0}
+.facts dt{color:var(--mute)}.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.warn{background:#fff3cd;color:#664d03;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+details{border-top:1px solid var(--rule);padding:12px 0}
+details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700;font-size:16px;min-height:32px;display:flex;align-items:center;list-style:none;justify-content:space-between}
+summary::after{content:"+";font-size:20px;color:var(--mute)}details[open] summary::after{content:"–"}
+summary::-webkit-details-marker{display:none}
+.more{margin-top:24px}
+.layers{display:grid;gap:2px;margin:6px 0 0;padding:0;list-style:none}
+.layers label{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer;font-size:14px}
+.layers input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.sw{width:30px;height:14px;border-radius:3px;flex:none}.sw.line{height:0;border-top:2px solid}
+.sw.dot{width:14px;height:14px;border-radius:50%}
+.ramp{height:10px;border-radius:3px;background:linear-gradient(90deg,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf);margin:6px 0 2px}
+.rampl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+ol.top{padding:0;margin:6px 0 0;list-style:none;display:grid;gap:2px}
+ol.top button{all:unset;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:42px;padding:2px 6px;border-radius:6px;cursor:pointer;font-size:14px}
+ol.top button:hover,ol.top button:focus-visible{background:var(--chip)}
+ol.top em{font-style:normal;color:var(--mute);font-size:12px;white-space:nowrap}
+a{color:var(--acc)}
+.leaflet-container{font-family:"Public Sans",sans-serif}
+.leaflet-popup-content{font-size:14px;line-height:1.45;margin:12px 14px}.leaflet-popup-content ul{padding-left:18px;margin:6px 0}
+.lbl div{font:700 12px "Public Sans",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;white-space:nowrap}
+.rk div{font:800 11px "Public Sans",sans-serif;color:#111;border:1.5px solid #111;border-radius:50%;width:22px;height:22px;display:grid;place-items:center}
+.stopm div{font:800 13px "Public Sans",sans-serif;color:#fff;background:var(--acc);border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.stopm.cur div{background:#fff;color:var(--acc);border-color:var(--acc);transform:scale(1.25)}
+.qlbl div{font:700 11px "Public Sans",sans-serif;color:#111;background:rgba(255,255,255,.9);padding:2px 5px;border-radius:4px;white-space:nowrap;border:1px solid #111}
+.mapnav{background:#fff;color:#1b2122;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;gap:4px;padding:4px;font:700 13px "Public Sans",sans-serif;max-width:calc(100vw - 80px)}
+.mapnav button{width:42px;height:42px;border:0;border-radius:8px;background:#f1f3f2;font:800 20px sans-serif;cursor:pointer;color:#1b2122;flex:none}
+.mapnav span{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:820px){body{overflow:auto}.app{grid-template-columns:1fr;grid-template-rows:48vh auto;height:auto}#map{height:48vh;order:-1;position:sticky;top:0;z-index:5}aside{border-right:0;overflow:visible}h1{font-size:28px}.tnav{bottom:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head><body>
+<div class="app">
+<aside>
+  <p class="kick">Lake St. Catherine · Poultney and Wells, Vermont</p>
+  <div id="story" aria-live="polite"></div>
+
+  <div class="more">
+  <details id="explore"><summary>Explore the map yourself</summary>
+    <p class="mute" style="margin-top:6px">Turn layers on and off. Tap any numbered spot on the map to see why it was picked.</p>
+    <ul class="layers" id="layers"></ul>
+    <div style="margin-top:8px"><span class="mute">How likely a cave is</span><div class="ramp"></div><div class="rampl"><span>less</span><span>more</span></div></div>
+    <h2 style="margin-top:16px">The 25 most promising spots</h2>
+    <ol class="top" id="top"></ol>
+  </details>
+  <details><summary>How the score works</summary>
+    <p style="margin-top:6px">Every patch of ground, 70 cm across, got a score from three measurements of the bare-earth laser map:</p>
+    <p><b>Boulder texture below a cliff (half the score).</b> A boulder field reads as lumpy, chaotic ground. The score rewards that roughness on slopes where loose rock comes to rest, but only within about 60 m below a cliff, and more when the cliff above is taller.</p>
+    <p><b>Notches in the cliff (30%).</b> Narrow, sharply indented slots in a cliff face usually follow cracks in the bedrock, where rock has pulled apart.</p>
+    <p><b>Sinkholes (20%).</b> Small closed hollows above a cliff can mark ground collapsing into a crack. This ridge had almost none, so the first two clues decide the ranking.</p>
+    <p class="mute">Data: Vermont's 2023 statewide lidar (bare-earth elevation model, 0.7 m), from VCGI.</p>
+  </details>
+  <details><summary>Fine print</summary>
+    <p style="margin-top:6px" class="mute">The laser map cannot see cave openings or overhangs. These are places worth walking, not known caves. Road cuts and quarry walls look like cliffs to the score: spots #8, #10 and #17 sit by roads or near lake level and may be human-made. The two quarries in the USGS mine database (Wells Quarry and Eagle Quarry) sit near Wells village, not on the cliffs; that database misses many small old slate pits. Parcel lines are approximate. Nearly all of this land is private: ask the owner before you go.</p>
+    <p class="mute">Sources: VCGI lidar (2023) and 2022 air photos, VCGI parcels, ANR wetlands (VSWI and advisory layer), E911 roads and trails, USGS mineral resources data.</p>
+  </details>
+  </div>
+</aside>
+<div id="map" aria-label="Map of the ridge"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const get=p=>fetch(p).then(r=>r.json());
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile=()=>matchMedia('(max-width:820px)').matches;
+const map=L.map('map',{zoomSnap:.25,maxZoom:20,minZoom:12,preferCanvas:true});
+map.attributionControl.setPrefix(false).addAttribution('Lidar, photos &amp; parcels: VCGI');
+['hs','air','ras','vec','cand','lbl'].forEach((n,i)=>{const p=map.createPane(n);p.style.zIndex=300+i*40});
+map.getPane('ras').style.pointerEvents='none';map.getPane('air').style.pointerEvents='none';
+
+Promise.all(['meta','parcels','roads_public','roads_private','trails','streams','lakes','peaks','mines','towns','vswi','wet_adv'].map(n=>get('data/'+n+'.json'))).then(([M,par,rp,rv,tr,st,lk,pk,mn,tw,vs,wa])=>{
+  const ext=L.latLngBounds(M.extent);
+  map.fitBounds(ext,{padding:[10,10]}); map.setMaxBounds(ext.pad(.3));
+  const bands=(srcs,pane,op=1)=>L.layerGroup(srcs.map((s,i)=>L.imageOverlay(s,M.bands[i],{pane,opacity:op})));
+  const pop=rows=>'<dl class="facts">'+rows.filter(r=>r[1]!=null&&r[1]!=='').map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')+'</dl>';
+  const hasOwner=par.features.some(f=>f.properties.OWNER1);
+
+  const hill=bands(M.hs,'hs');
+  const airImgs=M.air.map((s,i)=>L.imageOverlay(s,M.bands[i],{pane:'air',opacity:1}));
+  const air=L.layerGroup(airImgs);
+  const setAir=o=>airImgs.forEach(im=>im.setOpacity(o));
+  const score=bands(M.overlays.score,'ras',.9), talus=bands(M.overlays.talus,'ras',.85), cleft=bands(M.overlays.cleft,'ras',.9), cliff=bands(M.overlays.cliff,'ras',1);
+  const parcels=L.geoJSON(par,{pane:'vec',style:{color:'#ffffff',weight:1.2,opacity:.9,fillOpacity:0,dashArray:'4 3'},
+    onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup('<b>Property parcel</b>'+pop([['Owner',[p.OWNER1,p.OWNER2].filter(Boolean).join(' & ')],['Parcel ID',p.SPAN],['Town',p.TNAME],['Acres',p.ACRESGL]]))}});
+  const roads=L.layerGroup([L.geoJSON(rp,{pane:'vec',style:{color:'#fff7e0',weight:3,opacity:.95},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.RDFLNAME||f.properties.RTNAME||'Road'),{sticky:true})}),
+    L.geoJSON(rv,{pane:'vec',style:{color:'#fff7e0',weight:1.6,opacity:.85,dashArray:'5 3'},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.PRIMARYNAME||'Private road'),{sticky:true})})]);
+  const trails=L.geoJSON(tr,{pane:'vec',style:{color:'#2b8a3e',weight:2.4,dashArray:'2 4'},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.TRAILNAME||f.properties.TRAILSYSTEM||'Trail'),{sticky:true})});
+  const water=L.layerGroup([L.geoJSON(lk,{pane:'vec',style:{color:'#1c7ed6',weight:1,fillColor:'#4dabf7',fillOpacity:.35},interactive:false}),L.geoJSON(st,{pane:'vec',style:{color:'#1c7ed6',weight:1.2,opacity:.8},interactive:false})]);
+  const wetlands=L.geoJSON(vs,{pane:'vec',style:{color:'#0b7285',weight:1.2,fillColor:'#20c997',fillOpacity:.45},onEachFeature:(f,l)=>l.bindPopup('<b>Mapped wetland</b>'+pop([['State class',f.properties.CLASS],['Acres',f.properties.ACRES!=null?(+f.properties.ACRES).toFixed(2):null]]))});
+  const wetadv=L.geoJSON(wa,{pane:'vec',style:{color:'#38d9a9',weight:1,dashArray:'3 3',fillColor:'#96f2d7',fillOpacity:.3},onEachFeature:(f,l)=>l.bindPopup('<b>Possible wetland</b><p class="mute">From newer imagery and modeling; less official than the state wetland map.</p>')});
+  const mines=L.geoJSON(mn,{pane:'cand',pointToLayer:(f,ll)=>L.marker(ll,{icon:L.divIcon({className:'qlbl',html:`<div>⛏ ${esc((f.properties.SITE_NAME||'').replace(/"/g,''))}</div>`,iconSize:null,iconAnchor:[0,8]})})});
+  const towns=L.geoJSON(tw,{pane:'vec',style:{color:'#000',weight:1.5,opacity:.5,fill:false,dashArray:'10 4 2 4'},interactive:false});
+  const peaks=L.layerGroup(pk.features.map(f=>L.marker([f.geometry.coordinates[1],f.geometry.coordinates[0]],{pane:'lbl',interactive:false,icon:L.divIcon({className:'lbl',html:`<div>▲ ${esc(f.properties.GNAME)}</div>`,iconSize:null})})));
+
+  /* candidates */
+  const C=M.candidates, T=M.tour;
+  const color=s=>s>=.42?'#fcfdbf':s>=.36?'#fe9f6d':s>=.3?'#de4968':'#8c2981';
+  const polys=L.geoJSON(M.cand_polys,{pane:'vec',style:{color:'#00e5ff',weight:1.5,fillOpacity:.1},interactive:false});
+  const polyByRank={};polys.eachLayer(l=>{polyByRank[l.feature.properties.rank]=l});
+  const stopIdx={};T.forEach((t,i)=>stopIdx[t.rank]=i);
+  const reasonsShort=c=>{const r=[];
+    r.push(`The ground here is rougher than ${Math.min(99,c.rough_pct)}% of the ridge's slopes: the texture of a boulder field.`);
+    r.push(`About ${c.relief} m of rock rises within 40 m, so the blocks likely fell from a tall cliff.`);
+    if(c.cleft>=.3)r.push('Notches cut into the cliff beside it, a sign of cracks in the rock.');
+    return r};
+  const popupHTML=c=>`<b>Spot #${c.rank} of 140</b> · ${c.ft.toLocaleString()} ft<ul>${reasonsShort(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${c.flag?'<div class="warn">Beside a road or near lake level: may be a road cut.</div>':''}${c.owner?pop([['Owner',c.owner],['Parcel ID',c.span]]):''}${stopIdx[c.rank]!=null?`<button type="button" class="chipgo" data-s="${stopIdx[c.rank]}" style="margin-top:8px;min-height:36px;border-radius:8px;border:0;background:#e8590c;color:#fff;font:700 13px 'Public Sans';padding:6px 12px;cursor:pointer">See tour stop ${stopIdx[c.rank]+1}</button>`:''}`;
+  const markers={};
+  const candLayer=L.layerGroup(C.map(c=>{
+    let m;
+    if(stopIdx[c.rank]!=null) m=L.marker([c.lat,c.lon],{pane:'cand',zIndexOffset:1000,icon:L.divIcon({className:'stopm',html:`<div>${stopIdx[c.rank]+1}</div>`,iconSize:[30,30]})});
+    else if(c.rank<=25) m=L.marker([c.lat,c.lon],{pane:'cand',icon:L.divIcon({className:'rk',html:`<div style="background:${color(c.score)}">${c.rank}</div>`,iconSize:[22,22]})});
+    else m=L.circleMarker([c.lat,c.lon],{pane:'cand',radius:4,color:'#111',weight:1,fillColor:color(c.score),fillOpacity:1});
+    m.bindPopup(popupHTML(c),{maxWidth:280}); markers[c.rank]=m; return m;}));
+  map.on('popupopen',e=>{const b=e.popup.getElement().querySelector('.chipgo');if(b)b.onclick=()=>{map.closePopup();go(+b.dataset.s+4)}});
+  const cand=L.layerGroup([polys,candLayer]);
+
+  /* layer panel */
+  const defs=[
+    ['air','Air photo (2022)',air,'<span class="sw" style="background:linear-gradient(90deg,#6b5a3e,#a08a63)"></span>'],
+    ['cand','Promising spots',cand,'<span class="sw dot" style="background:#e8590c;border:2px solid #fff;outline:1px solid #999"></span>'],
+    ['score','Cave likelihood glow',score,'<span class="sw" style="background:linear-gradient(90deg,#8c2981,#fe9f6d,#fcfdbf)"></span>'],
+    ['talus','Boulder fields below cliffs',talus,'<span class="sw" style="background:linear-gradient(90deg,#fec44f,#993404)"></span>'],
+    ['cleft','Notches in cliffs',cleft,'<span class="sw" style="background:linear-gradient(90deg,#df65b0,#91003f)"></span>'],
+    ['cliff','Cliffs',cliff,'<span class="sw" style="background:#d62728"></span>'],
+    ['parcels','Property lines',parcels,'<span class="sw line" style="border-color:#fff;outline:1px solid #999"></span>'],
+    ['roads','Roads',roads,'<span class="sw line" style="border-color:#e9d8a6;border-top-width:3px"></span>'],
+    ['trails','Trails',trails,'<span class="sw line" style="border-color:#2b8a3e;border-top-style:dotted"></span>'],
+    ['water','Lakes and streams',water,'<span class="sw" style="background:#4dabf7"></span>'],
+    ['wet','Wetlands',wetlands,'<span class="sw" style="background:#20c997;opacity:.7"></span>'],
+    ['wetadv','Possible wetlands',wetadv,'<span class="sw" style="background:#96f2d7;outline:1px dashed #38d9a9"></span>'],
+    ['mines','Mapped quarries',mines,'<span class="sw" style="background:#fff;border:1px solid #111;text-align:center;font-size:10px">⛏</span>'],
+    ['towns','Town lines',towns,'<span class="sw line" style="border-color:#555;border-top-style:dashed"></span>'],
+    ['peaks','Peak names',peaks,'<span class="sw" style="background:none;text-align:center">▲</span>'],
+    ['hill','Laser terrain map',hill,'<span class="sw" style="background:linear-gradient(90deg,#555,#eee)"></span>']];
+  const L_={};defs.forEach(d=>L_[d[0]]=d[2]);
+  document.getElementById('layers').innerHTML=defs.map(d=>`<li><label><input type="checkbox" id="ly_${d[0]}">${d[3]}${esc(d[1])}</label></li>`).join('');
+  const setLayer=(k,on)=>{const l=L_[k];on?l.addTo(map):map.removeLayer(l);document.getElementById('ly_'+k).checked=on};
+  defs.forEach(d=>document.getElementById('ly_'+d[0]).addEventListener('change',e=>setLayer(d[0],e.target.checked)));
+  const base={hill:1,peaks:1,water:1,roads:1};
+  const setScene=on=>{defs.forEach(d=>setLayer(d[0],!!(on[d[0]]??base[d[0]])))};
+
+  document.getElementById('top').innerHTML=C.slice(0,25).map(c=>`<li><button data-r="${c.rank}"><b>#${c.rank}</b><span>${c.ft.toLocaleString()} ft${c.cleft>=.3?' · cliff notches':''}</span><em>${stopIdx[c.rank]!=null?'tour stop '+(stopIdx[c.rank]+1):''}</em></button></li>`).join('');
+  document.getElementById('top').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=C.find(x=>x.rank===+b.dataset.r);setLayer('cand',true);map.flyTo([c.lat,c.lon],17.5,{duration:reduce?0:.8});setTimeout(()=>markers[c.rank].openPopup(),reduce?0:850);if(mobile())document.getElementById('map').scrollIntoView({behavior:'smooth'})});
+
+  /* ---------- story ---------- */
+  const story=document.getElementById('story');
+  const face=[43.4255,-73.1925];
+  let step=0, pline=null, hl=null, anim=null;
+  const crit=c=>{
+    const cl=Math.min(1,c.relief/150), ro=Math.min(1,c.rough_pct/100);
+    const sf=c.slope>=28&&c.slope<=45?1:Math.max(0,1-Math.min(Math.abs(c.slope-28),Math.abs(c.slope-45))/6);
+    const fr=Math.min(1,c.cleft/.45), v=x=>x>=.75?'✓':x>=.4?'~':'·';
+    return [['Tall cliff above',`${c.relief} m of rock`,cl,v(cl)],['Big jumbled boulders',`rougher than ${Math.min(99,c.rough_pct)}%`,ro,v(ro)],
+      ['Slope where rocks pile up',`${c.slope}°`,sf,v(sf)],['Cracks in the cliff',c.cleft>=.3?'clear signs':c.cleft>=.15?'some':'faint',fr,v(fr)]];
+  };
+  const stopTitle=c=>c.cleft>=.3?`Boulders and cracked cliffs at ${c.ft.toLocaleString()} ft`:c.relief>=150?`Boulders under one of the tallest cliffs`:`A boulder field below a ${c.relief} m face`;
+  const lead=c=>{const p=[];
+    p.push(c.relief>=150?`This is one of the tallest stretches of the cliff: about ${c.relief} m of rock rises within a stone's throw of the spot.`:
+      `About ${c.relief} m of rock rises just above this spot.`);
+    p.push(c.cleft>=.3?'Slots and notches cut across the cliff right next to the boulders, so this spot has both kinds of clue.':'What stands out is the boulder field piled at the foot of the cliff.');
+    if(c.nearby&&c.nearby.length>=5)p.push(`${c.nearby.length} more promising spots sit within 160 m, so one visit covers a lot of ground.`);
+    return p.join(' ')};
+  const tip=c=>c.cleft>=.3?'If you go: walk the base of the cliff and check each notch for a slot that leads back into the rock. On a warm day, feel for cool air flowing out of cracks.':
+    'If you go: start at the bottom of the boulder pile and work up its edge. Look for dark gaps between big blocks, cool air on a warm day, or frost and steam on a cold one.';
+  function profileSVG(p){
+    const W=340,H=150,pl=48,pr=8,pt=12,pb=24, zmin=Math.min(...p.z),zmax=Math.max(...p.z),d0=p.d[0],d1=p.d[p.d.length-1];
+    const X=d=>pl+(d-d0)/(d1-d0)*(W-pl-pr), Y=z=>pt+(1-(z-zmin)/(zmax-zmin||1))*(H-pt-pb);
+    const path=p.d.map((d,i)=>`${i?'L':'M'}${X(d).toFixed(1)},${Y(p.z[i]).toFixed(1)}`).join('');
+    let cl='';p.d.forEach((d,i)=>{if(p.cliff[i]&&i>0)cl+=`<line x1="${X(p.d[i-1])}" y1="${Y(p.z[i-1])}" x2="${X(d)}" y2="${Y(p.z[i])}" stroke="#d62728" stroke-width="4" stroke-linecap="round"/>`});
+    const i0=p.d.indexOf(0),zx=X(0),zy=Y(p.z[i0]);
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Side view of the slope through this spot"><path d="${path}L${X(d1)},${H-pb}L${X(d0)},${H-pb}Z" fill="#8a8f86" opacity=".35"/><path d="${path}" fill="none" stroke="#5f645c" stroke-width="1.5"/>${cl}
+      <circle cx="${zx}" cy="${zy}" r="6" fill="#e8590c" stroke="#fff" stroke-width="2"/><text x="${pl}" y="${H-6}">← uphill</text><text x="${W-pr}" y="${H-6}" text-anchor="end">downhill →</text>
+      <text x="2" y="${pt+8}">${Math.round(zmax*3.281)} ft</text><text x="2" y="${H-pb}">${Math.round(zmin*3.281)} ft</text></svg>`;
+  }
+  const caveFig=`<div class="fig"><svg viewBox="0 0 340 200" role="img" aria-label="Drawing of a cliff with fallen boulders piled below, and a cave in the gaps between them">
+    <path d="M0,182 L95,176 L150,150 L172,138 L176,62 L188,56 L192,44 L340,34 L340,200 L0,200Z" fill="#8a8f86"/>
+    <path d="M176,62 L172,138" stroke="#d62728" stroke-width="5"/><path d="M190,48 L186,116" stroke="#c51b7d" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <g fill="#6c7168" stroke="#3d413b" stroke-width=".8"><circle cx="160" cy="142" r="8"/><circle cx="145" cy="149" r="7"/><circle cx="130" cy="157" r="9"/><circle cx="114" cy="165" r="6"/><circle cx="152" cy="135" r="6"/><circle cx="122" cy="149" r="5"/><circle cx="104" cy="170" r="5"/><circle cx="138" cy="141" r="5"/></g>
+    <path d="M128,158 q8,-9 16,-2 q-6,8 -16,2Z" fill="#111"/><path d="M136,160 L118,190" stroke="#111" stroke-width="1" marker-end="url(#a)"/>
+    <defs><marker id="a" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0L6,3L0,6Z" fill="#111"/></marker></defs>
+    <text x="198" y="84">Cliff</text><text x="198" y="104" fill="#a3125f">Crack in the rock:</text><text x="198" y="118" fill="#a3125f">a fracture cave</text>
+    <text x="8" y="110">Fallen boulders</text><text x="8" y="124">pile up below</text><text x="8" y="196">Gaps between big blocks = a talus cave</text></svg></div>`;
+  const icon=d=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#fff1e6"/>${d}</svg>`;
+  const clueIcons=[icon('<path d="M10,32 L18,10 L22,10 L30,32Z" fill="#d62728"/>'),icon('<g fill="#8a8f86" stroke="#3d413b"><circle cx="13" cy="26" r="5"/><circle cx="24" cy="27" r="6"/><circle cx="20" cy="17" r="4"/><circle cx="29" cy="18" r="3.5"/></g>'),
+    icon('<path d="M6,32 L34,14" stroke="#e8590c" stroke-width="4" stroke-linecap="round"/><path d="M8,32 L18,32" stroke="#999" stroke-width="2"/><path d="M14,32 a6,6 0 0,0 -1,-4" fill="none" stroke="#999" stroke-width="2"/>'),
+    icon('<path d="M12,6 L28,6 L28,34 L12,34Z" fill="#8a8f86"/><path d="M20,6 L17,16 L22,22 L18,34" stroke="#c51b7d" stroke-width="3" fill="none"/>')];
+  const N=T.length+5;
+  const intros=[
+    ()=>({scene:{score:1,cand:1,peaks:1},view:()=>map.flyToBounds(ext,{padding:[10,10],duration:reduce?0:.8}),
+      html:`<h1>Are there caves hiding in these cliffs?</h1>
+      <p>Above the east shore of Lake St. Catherine, a wall of slate cliffs runs for miles through Poultney and Wells. We used a laser map of the ground to find the places most likely to hold a cave, and ranked them.</p>
+      <div class="stats"><div><b>10 km</b><span>of ridge searched</span></div><div><b>140</b><span>promising spots found</span></div><div><b>${T.length}</b><span>stops on this tour</span></div></div>
+      <p class="mute">The glowing patches on the map are where the clues line up. Press <b>Start</b> for a two-minute tour.</p>`}),
+    ()=>({scene:{air:1},view:()=>map.flyTo(face,16.5,{duration:reduce?0:1}),
+      html:`<h3>First, look past the trees</h3>
+      <p>From the air, this cliff is almost invisible: it's buried under forest. In 2023 a plane flew over all of Vermont firing millions of laser pulses at the ground. Some slip between branches, hit the ground and bounce back, and computers strip away the trees.</p>
+      <div class="slider"><input type="range" id="airS" min="0" max="100" value="100" aria-label="Fade from air photo to laser terrain map"><div class="rampl"><span>Laser map</span><span>Air photo</span></div></div>
+      <p class="mute">Drag the slider to peel the forest off. The long ridge of shadow is the cliff face, and the bumpy band below it is fallen boulders.</p>`,
+      after:()=>{const s=document.getElementById('airS');s.oninput=()=>{setAir(s.value/100);cancelAnimationFrame(anim)};
+        if(!reduce){let t0=null;const run=ts=>{t0??=ts;const k=Math.min(1,(ts-t0-900)/2200);if(k>0){const v=Math.round(100*(1-k));s.value=v;setAir(v/100)}if(k<1)anim=requestAnimationFrame(run)};anim=requestAnimationFrame(run)}}}),
+    ()=>({scene:{},view:()=>map.flyTo(face,16.5,{duration:reduce?0:.6}),
+      html:`<h3>What kind of cave could be here?</h3>
+      <p>Not the dripping limestone kind. This rock is slate, which doesn't dissolve. Caves here form in two simpler ways:</p>
+      ${caveFig}
+      <p><b>Talus caves.</b> Over thousands of years, frost pries blocks off the cliff and they crash down into a jumbled pile called talus. Where the blocks are as big as cars or sheds, the gaps between them can link into passages you can crawl, or even walk, through.</p>
+      <p><b>Fracture caves.</b> Sometimes a crack in the cliff itself pulls open into a narrow slot.</p>`}),
+    ()=>({scene:{cliff:1,talus:1},view:()=>map.flyTo(face,16,{duration:reduce?0:.6}),
+      html:`<h3>Four clues the laser map can see</h3>
+      <ul class="clues">
+        <li>${clueIcons[0]}<div><b>A tall cliff above.</b> Taller cliffs drop bigger blocks, and bigger blocks leave bigger gaps. <span class="mute">Red on the map.</span></div></li>
+        <li>${clueIcons[1]}<div><b>Big, jumbled boulders below.</b> A boulder pile shows up as rough, lumpy ground. Soil-covered slopes look smooth. <span class="mute">Orange-brown on the map.</span></div></li>
+        <li>${clueIcons[2]}<div><b>A slope where rocks pile up.</b> Loose blocks settle at about 30 to 45 degrees, like sand poured into a heap.</div></li>
+        <li>${clueIcons[3]}<div><b>Cracks in the cliff.</b> Notches cutting across the face mark weak spots where the biggest slabs break loose, and can be cave openings themselves.</div></li>
+      </ul>
+      <p>Every patch of ground got a score for how well these clues line up. Next, we'll visit the ${T.length} best places, mostly on the Pond Mountain cliffs just north of Wells.</p>`})
+  ];
+  const outro=()=>({scene:{cand:1,score:1,parcels:1,trails:1},view:()=>map.flyToBounds(L.latLngBounds(T.map(t=>[t.lat,t.lon])).pad(.3),{duration:reduce?0:.8}),
+    html:`<h3>Want to go look?</h3>
+    <p>Seven of the ${T.length} stops line one 2.2 km stretch of the Pond Mountain cliffs, so a single long afternoon along the base of the slope could cover most of them.</p>
+    <ul class="clues" style="gap:6px">
+      <li>${icon('<path d="M20,6 L33,32 L7,32Z" fill="none" stroke="#e8590c" stroke-width="3"/><path d="M20,15 L20,24" stroke="#e8590c" stroke-width="3"/><circle cx="20" cy="28" r="1.8" fill="#e8590c"/>')}<div><b>Ask first.</b> Almost all of this is private land.${hasOwner?' Tap a property line to see who owns it.':''}</div></li>
+      <li>${icon('<circle cx="20" cy="18" r="9" fill="none" stroke="#e8590c" stroke-width="3"/><path d="M11,30 h18" stroke="#e8590c" stroke-width="3"/>')}<div><b>Go when the leaves are down,</b> in late fall or early spring, so openings are easier to spot.</div></li>
+      <li>${icon('<path d="M8,26 a12,12 0 0,1 24,0Z" fill="#e8590c"/><path d="M6,26 h28" stroke="#e8590c" stroke-width="3"/>')}<div><b>Wear a helmet, carry two lights, bring a friend.</b> Boulder piles shift underfoot.</div></li>
+      <li>${icon('<path d="M8,22 q6,-10 12,0 q6,-10 12,0" fill="none" stroke="#e8590c" stroke-width="3"/>')}<div><b>Leave caves alone in winter.</b> Bats hibernate in them, and many have been hit hard by disease.</div></li>
+    </ul>
+    <p class="mute">Open "Explore the map yourself" below to turn on wetlands, trails and more.</p>`});
+
+  function clearHL(){if(hl){polyByRank[hl]?.setStyle({color:'#00e5ff',weight:1.5,fillOpacity:.1});markers[hl]?.getElement()?.classList.remove('cur');hl=null}if(pline){map.removeLayer(pline);pline=null}cancelAnimationFrame(anim);setAir(1)}
+  function render(){
+    clearHL(); map.closePopup();
+    let o;
+    if(step<4)o=intros[step]();
+    else if(step===N-1)o=outro();
+    else{
+      const c=T[step-4]; hl=c.rank;
+      o={scene:{score:1,cand:1,parcels:1},view:()=>{map.flyTo([c.lat,c.lon],17.5,{duration:reduce?0:.9});
+          polyByRank[c.rank]?.setStyle({color:'#fff',weight:4,fillOpacity:.2});
+          pline=L.polyline(c.line,{pane:'cand',color:'#fff',weight:3,dashArray:'6 5',opacity:.95}).addTo(map);
+          setTimeout(()=>markers[c.rank]?.getElement()?.classList.add('cur'),50)},
+        html:`<h3>${esc(stopTitle(c))}</h3>
+        <p>${esc(lead(c))}</p>
+        <div class="crit">${crit(c).map(r=>`<div class="crow"><span class="ok">${r[3]}</span><div>${r[0]}<div class="m"><i style="width:${Math.round(r[2]*100)}%"></i></div></div><span>${r[1]}</span></div>`).join('')}</div>
+        <div class="prof">${profileSVG(c.profile)}</div>
+        <p class="mute" style="margin:2px 0 0">A side view along the dashed line on the map. Red is cliff; the orange dot is the spot.</p>
+        ${c.nearby&&c.nearby.length?`<p style="margin:12px 0 0;font-size:14px"><b>Other promising spots nearby</b></p><div class="chips">${c.nearby.map(r=>`<button type="button" data-r="${r}">#${r}</button>`).join('')}</div>`:''}
+        <div class="tip">${esc(tip(c))}</div>
+        ${c.flag?'<div class="warn">May be a road cut.</div>':''}
+        <dl class="facts">${c.owner?`<dt>Landowner</dt><dd>${esc(c.owner)}</dd>`:''}<dt>Town</dt><dd>${esc(c.town||'')}</dd><dt>Elevation</dt><dd>${c.ft.toLocaleString()} ft</dd><dt>Ranked</dt><dd>#${c.rank} of 140</dd></dl>`};
+    }
+    const label=step===0?'Welcome':step<4?`Background ${step} of 3`:step===N-1?'Wrap-up':`Stop ${step-3} of ${T.length}`;
+    story.innerHTML=`<div class="tstep"><span>${label}</span><span class="dots">${Array.from({length:N},(_,i)=>`<button type="button" aria-label="Go to step ${i+1}" class="${i===step?'on':''}" data-i="${i}"></button>`).join('')}</span></div>${o.html}
+      <div class="tnav"><button type="button" id="tPrev" ${step===0?'disabled':''}>← Back</button><button type="button" class="pri" id="tNext">${step===0?'Start':step===N-1?'Start over':'Next →'}</button></div>`;
+    setScene(o.scene); o.view(); o.after?.();
+    story.querySelector('#tPrev').onclick=()=>go(step-1);
+    story.querySelector('#tNext').onclick=()=>go(step===N-1?0:step+1);
+    story.querySelectorAll('.dots button').forEach(b=>b.onclick=()=>go(+b.dataset.i));
+    story.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{const c=C.find(x=>x.rank===+b.dataset.r);if(c){map.flyTo([c.lat,c.lon],18,{duration:reduce?0:.6});setTimeout(()=>markers[c.rank].openPopup(),reduce?0:650)}});
+    navLbl.textContent=label;
+    const aside=story.closest('aside'); if(!mobile())aside.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
+  }
+  function go(i){step=(i+N)%N;render()}
+  const NavCtl=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','mapnav');d.innerHTML='<button type="button" aria-label="Previous">‹</button><span></span><button type="button" aria-label="Next">›</button>';L.DomEvent.disableClickPropagation(d);const b=d.querySelectorAll('button');b[0].onclick=()=>go(Math.max(0,step-1));b[1].onclick=()=>go(step+1);return d}});
+  const navCtl=new NavCtl().addTo(map); const navLbl=navCtl.getContainer().querySelector('span');
+  document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowRight')go(step+1);if(e.key==='ArrowLeft'&&step>0)go(step-1)});
+  L.control.scale({imperial:true,metric:false}).addTo(map);
+  render();
+}).catch(e=>{document.getElementById('story').textContent='The map data failed to load: '+e.message});
+}
+</script>
+</body></html>
