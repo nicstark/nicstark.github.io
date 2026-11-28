@@ -740,6 +740,7 @@ a{color:var(--acc)}
 .stopm.cur div{background:#fff;color:var(--acc);border-color:var(--acc);transform:scale(1.25)}
 .shm div{font:800 11px "Public Sans",sans-serif;color:#fff;background:#1864ab;border:2px solid #fff;border-radius:6px 6px 2px 2px;min-width:28px;height:24px;padding:0 4px;display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.5);clip-path:none}
 .shm.cur div{background:#fff;color:#1864ab;border-color:#1864ab;transform:scale(1.25)}
+.tlbl div{font:700 11px "Public Sans",sans-serif;color:#1b5e20;background:rgba(255,255,255,.88);padding:1px 5px;border-radius:4px;white-space:nowrap;border:1px solid #2b8a3e}
 .qlbl div{font:700 11px "Public Sans",sans-serif;color:#111;background:rgba(255,255,255,.9);padding:2px 5px;border-radius:4px;white-space:nowrap;border:1px solid #111}
 .mapnav{background:#fff;color:#1b2122;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;gap:4px;padding:4px;font:700 13px "Public Sans",sans-serif;max-width:calc(100vw - 80px)}
 .mapnav button{width:42px;height:42px;border:0;border-radius:8px;background:#f1f3f2;font:800 20px sans-serif;cursor:pointer;color:#1b2122;flex:none}
@@ -807,7 +808,14 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup('<b>Property parcel</b>'+pop([['Owner',[p.OWNER1,p.OWNER2].filter(Boolean).join(' & ')],['Parcel ID',p.SPAN],['Town',p.TNAME],['Acres',p.ACRESGL]]))}});
   const roads=L.layerGroup([L.geoJSON(rp,{pane:'vec',style:{color:'#fff7e0',weight:3,opacity:.95},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.RDFLNAME||f.properties.RTNAME||'Road'),{sticky:true})}),
     L.geoJSON(rv,{pane:'vec',style:{color:'#fff7e0',weight:1.6,opacity:.85,dashArray:'5 3'},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.PRIMARYNAME||'Private road'),{sticky:true})})]);
-  const trails=L.geoJSON(tr,{pane:'vec',style:{color:'#2b8a3e',weight:2.4,dashArray:'2 4'},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.TRAILNAME||f.properties.TRAILSYSTEM||'Trail'),{sticky:true})});
+  const tName=f=>((f.properties.TRAILNAME||'').trim()||f.properties.TRAILSYSTEM||'Trail');
+  const trails=L.layerGroup([
+    L.geoJSON(tr,{pane:'vec',style:{color:'#fff',weight:5.5,opacity:.85},interactive:false}),
+    L.geoJSON(tr,{pane:'vec',style:{color:'#2b8a3e',weight:3,dashArray:'6 4'},onEachFeature:(f,l)=>l.bindTooltip(`<b>${esc(tName(f))}</b><br>${esc(f.properties.TRAILSYSTEM||'')}`,{sticky:true})})]);
+  const trailLabels=L.layerGroup(tr.features.filter(f=>(f.properties.TRAILNAME||'').trim()).map(f=>{const g=L.geoJSON(f).getLayers()[0];const ll=g.getLatLngs().flat(2);const mid=ll[Math.floor(ll.length/2)];
+    return L.marker(mid,{pane:'lbl',interactive:false,icon:L.divIcon({className:'tlbl',html:`<div>${esc(f.properties.TRAILNAME.trim())}</div>`,iconSize:null,iconAnchor:[0,8]})})}));
+  const syncTL=()=>{const on=map.hasLayer(trails)&&map.getZoom()>=15.5;on?trailLabels.addTo(map):map.removeLayer(trailLabels)};
+  map.on('zoomend layeradd layerremove',syncTL);
   const water=L.layerGroup([L.geoJSON(lk,{pane:'vec',style:{color:'#1c7ed6',weight:1,fillColor:'#4dabf7',fillOpacity:.35},interactive:false}),L.geoJSON(st,{pane:'vec',style:{color:'#1c7ed6',weight:1.2,opacity:.8},interactive:false})]);
   const wetlands=L.geoJSON(vs,{pane:'vec',style:{color:'#0b7285',weight:1.2,fillColor:'#20c997',fillOpacity:.45},onEachFeature:(f,l)=>l.bindPopup('<b>Mapped wetland</b>'+pop([['State class',f.properties.CLASS],['Acres',f.properties.ACRES!=null?(+f.properties.ACRES).toFixed(2):null]]))});
   const wetadv=L.geoJSON(wa,{pane:'vec',style:{color:'#38d9a9',weight:1,dashArray:'3 3',fillColor:'#96f2d7',fillOpacity:.3},onEachFeature:(f,l)=>l.bindPopup('<b>Possible wetland</b><p class="mute">From newer imagery and modeling; less official than the state wetland map.</p>')});
@@ -826,7 +834,8 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     r.push(`About ${c.relief} m of rock rises within 40 m, so the blocks likely fell from a tall cliff.`);
     if(c.cleft>=.3)r.push('Notches cut into the cliff beside it, a sign of cracks in the rock.');
     return r};
-  const popupHTML=c=>`<b>Spot #${c.rank} of 140</b> · ${c.ft.toLocaleString()} ft<ul>${reasonsShort(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${c.flag?'<div class="warn">Beside a road or near lake level: may be a road cut.</div>':''}${c.owner?pop([['Owner',c.owner],['Parcel ID',c.span]]):''}${stopIdx[c.rank]!=null?`<button type="button" class="chipgo" data-s="${stopIdx[c.rank]}" style="margin-top:8px;min-height:36px;border-radius:8px;border:0;background:#e8590c;color:#fff;font:700 13px 'Public Sans';padding:6px 12px;cursor:pointer">See tour stop ${stopIdx[c.rank]+1}</button>`:''}`;
+  const trailTxt=h=>h.trail_m==null?null:h.trail_m<=400?`${h.trail?h.trail+', ':''}${h.trail_m} m away`:`${h.trail_m} m to the nearest mapped trail`;
+  const popupHTML=c=>`<b>Spot #${c.rank} of 140</b> · ${c.ft.toLocaleString()} ft<ul>${reasonsShort(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${c.flag?'<div class="warn">Beside a road or near lake level: may be a road cut.</div>':''}${pop([['Nearest trail',trailTxt(c)],['Owner',c.owner],['Parcel ID',c.span]])}${stopIdx[c.rank]!=null?`<button type="button" class="chipgo" data-s="${stopIdx[c.rank]}" style="margin-top:8px;min-height:36px;border-radius:8px;border:0;background:#e8590c;color:#fff;font:700 13px 'Public Sans';padding:6px 12px;cursor:pointer">See tour stop ${stopIdx[c.rank]+1}</button>`:''}`;
   const markers={};
   const candLayer=L.layerGroup(C.map(c=>{
     let m;
@@ -844,7 +853,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     r.push(h.water_m<=60?`Water is right there, about ${h.water_m} m away.`:`The nearest mapped water is about ${h.water_m} m away.`);
     r.push(h.above_lake_ft<=200?`It's low, only ${h.above_lake_ft} ft above the lake.`:`It sits ${h.above_lake_ft} ft above the lake.`);
     return r};
-  const shPopup=h=>`<b>Possible rock shelter S${h.srank}</b> · ${h.ft.toLocaleString()} ft<ul>${shReasons(h).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${h.flag?`<div class="warn">${esc(h.flag)}</div>`:''}${pop([['Owner',h.owner],['Parcel ID',h.span],['Town',h.town]])}`;
+  const shPopup=h=>`<b>Possible rock shelter S${h.srank}</b> · ${h.ft.toLocaleString()} ft<ul>${shReasons(h).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${h.flag?`<div class="warn">${esc(h.flag)}</div>`:''}${pop([['Nearest trail',trailTxt(h)],['Owner',h.owner],['Parcel ID',h.span],['Town',h.town]])}`;
   const shMarkers={};
   const shelters=L.layerGroup(SH.map(h=>{const m=L.marker([h.lat,h.lon],{pane:'cand',zIndexOffset:900,icon:L.divIcon({className:'shm',html:`<div>S${h.srank}</div>`,iconSize:[30,24]})});m.bindPopup(shPopup(h),{maxWidth:280});shMarkers[h.srank]=m;return m}));
 
@@ -859,7 +868,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     ['cliff','Cliffs',cliff,'<span class="sw" style="background:#d62728"></span>'],
     ['parcels','Property lines',parcels,'<span class="sw line" style="border-color:#fff;outline:1px solid #999"></span>'],
     ['roads','Roads',roads,'<span class="sw line" style="border-color:#e9d8a6;border-top-width:3px"></span>'],
-    ['trails','Trails',trails,'<span class="sw line" style="border-color:#2b8a3e;border-top-style:dotted"></span>'],
+    ['trails','Trails (E911, incl. Slate Valley Trails)',trails,'<span class="sw line" style="border-color:#2b8a3e;border-top-style:dashed;border-top-width:3px"></span>'],
     ['water','Lakes and streams',water,'<span class="sw" style="background:#4dabf7"></span>'],
     ['wet','Wetlands',wetlands,'<span class="sw" style="background:#20c997;opacity:.7"></span>'],
     ['wetadv','Possible wetlands',wetadv,'<span class="sw" style="background:#96f2d7;outline:1px dashed #38d9a9"></span>'],
@@ -877,7 +886,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
   document.getElementById('top').innerHTML=C.slice(0,25).map(c=>`<li><button data-r="${c.rank}"><b>#${c.rank}</b><span>${c.ft.toLocaleString()} ft${c.cleft>=.3?' · cliff notches':''}</span><em>${stopIdx[c.rank]!=null?'tour stop '+(stopIdx[c.rank]+1):''}</em></button></li>`).join('');
   document.getElementById('top').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=C.find(x=>x.rank===+b.dataset.r);setLayer('cand',true);map.flyTo([c.lat,c.lon],17.5,{duration:reduce?0:.8});setTimeout(()=>markers[c.rank].openPopup(),reduce?0:850);if(mobile())document.getElementById('map').scrollIntoView({behavior:'smooth'})});
 
-  document.getElementById('shtop').innerHTML=SH.slice(0,10).map(h=>`<li><button data-s="${h.srank}"><b>S${h.srank}</b><span>${h.cliff_m} m face, ${h.ft.toLocaleString()} ft</span><em>${h.water_m<=60?'by water':''}</em></button></li>`).join('');
+  document.getElementById('shtop').innerHTML=SH.slice(0,10).map(h=>`<li><button data-s="${h.srank}"><b>S${h.srank}</b><span>${h.cliff_m} m face, ${h.ft.toLocaleString()} ft</span><em>${h.trail_m<=150?'by a trail':h.water_m<=60?'by water':''}</em></button></li>`).join('');
   document.getElementById('shtop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const h=SH.find(x=>x.srank===+b.dataset.s);setLayer('shel',true);map.flyTo([h.lat,h.lon],17.5,{duration:reduce?0:.8});setTimeout(()=>shMarkers[h.srank].openPopup(),reduce?0:850);if(mobile())document.getElementById('map').scrollIntoView({behavior:'smooth'})});
   /* ---------- story ---------- */
   const story=document.getElementById('story');
@@ -964,7 +973,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     <text x="8" y="30" fill="#1b2122">Rock face, ideally leaning out</text>
     <text x="124" y="166" fill="#1864ab">Level floor at its foot</text>
     <text x="272" y="168" fill="#1b2122">Brook</text></svg></div>`;
-  const shelterIntro=()=>({scene:{shel:1,water:1,cliff:1},view:()=>map.flyToBounds(L.latLngBounds(SH.map(h=>[h.lat,h.lon])).pad(.1),{duration:reduce?0:.8}),
+  const shelterIntro=()=>({scene:{shel:1,water:1,cliff:1,trails:1},view:()=>map.flyToBounds(L.latLngBounds(SH.map(h=>[h.lat,h.lon])).pad(.1),{duration:reduce?0:.8}),
     html:`<h3>Part two: where could people have sheltered?</h3>
     <p>A landowner on the ridge has a family story that missionaries once used caves around the lake. If people really did, they probably didn't crawl into a boulder pile. They'd want a <b>rock shelter</b>: a cliff that leans out a little, with a dry, flat floor underneath where you can sit, sleep and keep a fire going.</p>
     ${shelterFig}
@@ -988,7 +997,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     p.push(h.above_lake_ft<=250?`It's only ${h.above_lake_ft} ft above the lake, an easy climb from the shore.`:`It sits ${h.above_lake_ft} ft above the lake, partway up the ridge.`);
     return p.join(' ')};
   const shTip='If you go: stand at the foot of the face and look up. Does the rock lean out over you? Look for a dry patch of floor that stays out of the rain, and for soot-darkened rock overhead. If you see anything that looks old, such as charcoal, worked stone or carvings, leave it exactly where it is, note the spot, and report it to the Vermont Division for Historic Preservation.';
-  const shelterStop=k=>{const h=SHT[k];return {scene:{shel:1,water:1,parcels:1,cliff:1},view:()=>{map.flyTo([h.lat,h.lon],17.5,{duration:reduce?0:.9});
+  const shelterStop=k=>{const h=SHT[k];return {scene:{shel:1,water:1,parcels:1,cliff:1,trails:1},view:()=>{map.flyTo([h.lat,h.lon],17.5,{duration:reduce?0:.9});
       if(h.line)pline=L.polyline(h.line,{pane:'cand',color:'#fff',weight:3,dashArray:'6 5',opacity:.95}).addTo(map);
       setTimeout(()=>{shMarkers[h.srank]?.getElement()?.classList.add('cur');shHL=h.srank},50)},
     html:`<h3>${esc(shName(h))}</h3>
@@ -996,7 +1005,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
       <div class="crit">${shCrit(h).map(r=>`<div class="crow"><span class="ok" style="color:#1864ab">${r[3]}</span><div>${r[0]}<div class="m"><i style="width:${Math.round(r[2]*100)}%;background:#1864ab"></i></div></div><span>${r[1]}</span></div>`).join('')}</div>
       ${h.profile?`<div class="prof">${profileSVG(h.profile,'#1864ab')}</div><p class="mute" style="margin:2px 0 0">A side view along the dashed line on the map. Red is rock face; the blue dot is the spot at its foot.</p>`:''}
       <div class="tip">${esc(shTip)}</div>
-      <dl class="facts">${h.owner?`<dt>Landowner</dt><dd>${esc(h.owner)}</dd>`:''}<dt>Town</dt><dd>${esc(h.town||'')}</dd><dt>Elevation</dt><dd>${h.ft.toLocaleString()} ft</dd><dt>Ranked</dt><dd>S${h.srank} of ${SH.length}</dd></dl>`}};
+      <dl class="facts"><dt>Nearest trail</dt><dd>${esc(trailTxt(h))}</dd>${h.owner?`<dt>Landowner</dt><dd>${esc(h.owner)}</dd>`:''}<dt>Town</dt><dd>${esc(h.town||'')}</dd><dt>Elevation</dt><dd>${h.ft.toLocaleString()} ft</dd><dt>Ranked</dt><dd>S${h.srank} of ${SH.length}</dd></dl>`}};
   const outro=()=>({scene:{cand:1,score:1,parcels:1,trails:1,shel:1},view:()=>map.flyToBounds(L.latLngBounds(T.map(t=>[t.lat,t.lon])).pad(.3),{duration:reduce?0:.8}),
     html:`<h3>Want to go look?</h3>
     <p>Seven of the ${T.length} cave stops line one 2.2 km stretch of the Pond Mountain cliffs, so a single long afternoon along the base of the slope could cover most of them. The shelter sites are spread out and lower down, so they make good short side trips.</p>
