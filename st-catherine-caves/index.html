@@ -794,15 +794,15 @@ map.getPane('ras').style.pointerEvents='none';map.getPane('air').style.pointerEv
 Promise.all(['meta','parcels','roads_public','roads_private','trails','streams','lakes','peaks','mines','towns','vswi','wet_adv'].map(n=>get('data/'+n+'.json'))).then(([M,par,rp,rv,tr,st,lk,pk,mn,tw,vs,wa])=>{
   const ext=L.latLngBounds(M.extent);
   map.fitBounds(ext,{padding:[10,10]}); map.setMaxBounds(ext.pad(.3));
-  const bands=(srcs,pane,op=1)=>L.layerGroup(srcs.map((s,i)=>L.imageOverlay(s,M.bands[i],{pane,opacity:op})));
+  const bands=(key,pane,op=1)=>{const Ly=M.layers[key];return L.layerGroup(Ly.src.map((s,i)=>L.imageOverlay(s,Ly.bounds[i],{pane,opacity:op})))};
   const pop=rows=>'<dl class="facts">'+rows.filter(r=>r[1]!=null&&r[1]!=='').map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')+'</dl>';
   const hasOwner=par.features.some(f=>f.properties.OWNER1);
 
-  const hill=bands(M.hs,'hs');
-  const airImgs=M.air.map((s,i)=>L.imageOverlay(s,M.bands[i],{pane:'air',opacity:1}));
+  const hill=bands('hs','hs');
+  const airImgs=M.layers.air.src.map((s,i)=>L.imageOverlay(s,M.layers.air.bounds[i],{pane:'air',opacity:1}));
   const air=L.layerGroup(airImgs);
   const setAir=o=>airImgs.forEach(im=>im.setOpacity(o));
-  const score=bands(M.overlays.score,'ras',.9), talus=bands(M.overlays.talus,'ras',.85), cleft=bands(M.overlays.cleft,'ras',.9), cliff=bands(M.overlays.cliff,'ras',1);
+  const score=bands('score','ras',.9), talus=bands('talus','ras',.85), cleft=bands('cleft','ras',.9), cliff=bands('cliff','ras',1);
   const parcels=L.geoJSON(par,{pane:'vec',style:{color:'#ffffff',weight:1.2,opacity:.9,fillOpacity:0,dashArray:'4 3'},
     onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup('<b>Property parcel</b>'+pop([['Owner',[p.OWNER1,p.OWNER2].filter(Boolean).join(' & ')],['Parcel ID',p.SPAN],['Town',p.TNAME],['Acres',p.ACRESGL]]))}});
   const roads=L.layerGroup([L.geoJSON(rp,{pane:'vec',style:{color:'#fff7e0',weight:3,opacity:.95},onEachFeature:(f,l)=>l.bindTooltip(esc(f.properties.RDFLNAME||f.properties.RTNAME||'Road'),{sticky:true})}),
@@ -844,7 +844,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     r.push(h.water_m<=60?`Water is right there, about ${h.water_m} m away.`:`The nearest mapped water is about ${h.water_m} m away.`);
     r.push(h.above_lake_ft<=200?`It's low, only ${h.above_lake_ft} ft above the lake.`:`It sits ${h.above_lake_ft} ft above the lake.`);
     return r};
-  const shPopup=h=>`<b>Shelter site S${h.srank}</b> · ${h.ft.toLocaleString()} ft<ul>${shReasons(h).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${h.flag?`<div class="warn">${esc(h.flag)}</div>`:''}${pop([['Owner',h.owner],['Parcel ID',h.span],['Town',h.town]])}`;
+  const shPopup=h=>`<b>Possible rock shelter S${h.srank}</b> · ${h.ft.toLocaleString()} ft<ul>${shReasons(h).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${h.flag?`<div class="warn">${esc(h.flag)}</div>`:''}${pop([['Owner',h.owner],['Parcel ID',h.span],['Town',h.town]])}`;
   const shMarkers={};
   const shelters=L.layerGroup(SH.map(h=>{const m=L.marker([h.lat,h.lon],{pane:'cand',zIndexOffset:900,icon:L.divIcon({className:'shm',html:`<div>S${h.srank}</div>`,iconSize:[30,24]})});m.bindPopup(shPopup(h),{maxWidth:280});shMarkers[h.srank]=m;return m}));
 
@@ -899,14 +899,14 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     return p.join(' ')};
   const tip=c=>c.cleft>=.3?'If you go: walk the base of the cliff and check each notch for a slot that leads back into the rock. On a warm day, feel for cool air flowing out of cracks.':
     'If you go: start at the bottom of the boulder pile and work up its edge. Look for dark gaps between big blocks, cool air on a warm day, or frost and steam on a cold one.';
-  function profileSVG(p){
+  function profileSVG(p,dot='#e8590c'){
     const W=340,H=150,pl=48,pr=8,pt=12,pb=24, zmin=Math.min(...p.z),zmax=Math.max(...p.z),d0=p.d[0],d1=p.d[p.d.length-1];
     const X=d=>pl+(d-d0)/(d1-d0)*(W-pl-pr), Y=z=>pt+(1-(z-zmin)/(zmax-zmin||1))*(H-pt-pb);
     const path=p.d.map((d,i)=>`${i?'L':'M'}${X(d).toFixed(1)},${Y(p.z[i]).toFixed(1)}`).join('');
     let cl='';p.d.forEach((d,i)=>{if(p.cliff[i]&&i>0)cl+=`<line x1="${X(p.d[i-1])}" y1="${Y(p.z[i-1])}" x2="${X(d)}" y2="${Y(p.z[i])}" stroke="#d62728" stroke-width="4" stroke-linecap="round"/>`});
     const i0=p.d.indexOf(0),zx=X(0),zy=Y(p.z[i0]);
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Side view of the slope through this spot"><path d="${path}L${X(d1)},${H-pb}L${X(d0)},${H-pb}Z" fill="#8a8f86" opacity=".35"/><path d="${path}" fill="none" stroke="#5f645c" stroke-width="1.5"/>${cl}
-      <circle cx="${zx}" cy="${zy}" r="6" fill="#e8590c" stroke="#fff" stroke-width="2"/><text x="${pl}" y="${H-6}">← uphill</text><text x="${W-pr}" y="${H-6}" text-anchor="end">downhill →</text>
+      <circle cx="${zx}" cy="${zy}" r="6" fill="${dot}" stroke="#fff" stroke-width="2"/><text x="${pl}" y="${H-6}">← uphill</text><text x="${W-pr}" y="${H-6}" text-anchor="end">downhill →</text>
       <text x="2" y="${pt+8}">${Math.round(zmax*3.281)} ft</text><text x="2" y="${H-pb}">${Math.round(zmin*3.281)} ft</text></svg>`;
   }
   const caveFig=`<div class="fig"><svg viewBox="0 0 340 200" role="img" aria-label="Drawing of a cliff with fallen boulders piled below, and a cave in the gaps between them">
@@ -921,13 +921,15 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
   const clueIcons=[icon('<path d="M10,32 L18,10 L22,10 L30,32Z" fill="#d62728"/>'),icon('<g fill="#8a8f86" stroke="#3d413b"><circle cx="13" cy="26" r="5"/><circle cx="24" cy="27" r="6"/><circle cx="20" cy="17" r="4"/><circle cx="29" cy="18" r="3.5"/></g>'),
     icon('<path d="M6,32 L34,14" stroke="#e8590c" stroke-width="4" stroke-linecap="round"/><path d="M8,32 L18,32" stroke="#999" stroke-width="2"/><path d="M14,32 a6,6 0 0,0 -1,-4" fill="none" stroke="#999" stroke-width="2"/>'),
     icon('<path d="M12,6 L28,6 L28,34 L12,34Z" fill="#8a8f86"/><path d="M20,6 L17,16 L22,22 L18,34" stroke="#c51b7d" stroke-width="3" fill="none"/>')];
-  const N=T.length+6;
+  const SHT=(M.shelter_tour||[]).map(r=>SH.find(h=>h.srank===r)).filter(Boolean);
+  const S0=4+T.length;
+  const N=S0+SHT.length+2;
   const intros=[
     ()=>({scene:{score:1,cand:1,peaks:1},view:()=>map.flyToBounds(ext,{padding:[10,10],duration:reduce?0:.8}),
       html:`<h1>Are there caves hiding in these cliffs?</h1>
       <p>Above the east shore of Lake St. Catherine, a wall of slate cliffs runs for miles through Poultney and Wells. We used a laser map of the ground to find the places most likely to hold a cave, and ranked them.</p>
-      <div class="stats"><div><b>10 km</b><span>of ridge searched</span></div><div><b>140</b><span>promising spots found</span></div><div><b>${T.length}</b><span>stops on this tour</span></div></div>
-      <p class="mute">The glowing patches on the map are where the clues line up. Press <b>Start</b> for a two-minute tour.</p>`}),
+      <div class="stats"><div><b>10 km</b><span>of cliffs searched</span></div><div><b>140</b><span>possible cave spots</span></div><div><b>${SH.length}</b><span>possible rock shelters</span></div></div>
+      <p class="mute">The glowing patches on the map are where the clues line up. The tour looks for two things: caves hidden in boulder piles, and rock shelters where people could have camped. Press <b>Start</b> for a short walk through both.</p>`}),
     ()=>({scene:{air:1},view:()=>map.flyTo(face,16.5,{duration:reduce?0:1}),
       html:`<h3>First, look past the trees</h3>
       <p>From the air, this cliff is almost invisible: it's buried under forest. In 2023 a plane flew over all of Vermont firing millions of laser pulses at the ground. Some slip between branches, hit the ground and bounce back, and computers strip away the trees.</p>
@@ -940,7 +942,8 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
       <p>Not the dripping limestone kind. This rock is slate, which doesn't dissolve. Caves here form in two simpler ways:</p>
       ${caveFig}
       <p><b>Talus caves.</b> Over thousands of years, frost pries blocks off the cliff and they crash down into a jumbled pile called talus. Where the blocks are as big as cars or sheds, the gaps between them can link into passages you can crawl, or even walk, through.</p>
-      <p><b>Fracture caves.</b> Sometimes a crack in the cliff itself pulls open into a narrow slot.</p>`}),
+      <p><b>Fracture caves.</b> Sometimes a crack in the cliff itself pulls open into a narrow slot.</p>
+      <p class="mute">Later in the tour we'll also look for <b>rock shelters</b>, overhangs people could have camped under.</p>`}),
     ()=>({scene:{cliff:1,talus:1},view:()=>map.flyTo(face,16,{duration:reduce?0:.6}),
       html:`<h3>Four clues the laser map can see</h3>
       <ul class="clues">
@@ -951,22 +954,52 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
       </ul>
       <p>Every patch of ground got a score for how well these clues line up. Next, we'll visit the ${T.length} best places, mostly on the Pond Mountain cliffs just north of Wells.</p>`})
   ];
-  const shelterStep=()=>({scene:{shel:1,water:1,cliff:1},view:()=>map.flyToBounds(L.latLngBounds(SH.map(h=>[h.lat,h.lon])).pad(.1),{duration:reduce?0:.8}),
-    html:`<h3>A second hunt: places people could have sheltered</h3>
-    <p>A local story says early missionaries once used caves around the lake. A boulder pile is a poor place to spend a night. People who used a cave would have wanted something else, and the laser map can look for that too:</p>
+  const shelterFig=`<div class="fig"><svg viewBox="0 0 340 190" role="img" aria-label="Drawing of a rock overhang with a level floor, a small fire, sun overhead and a brook nearby">
+    <circle cx="300" cy="34" r="14" fill="#f59f00"/><g stroke="#f59f00" stroke-width="3" stroke-linecap="round"><path d="M300,10v-6M300,58v6M276,34h-6M324,34h6M283,17l-4,-4M317,51l4,4M317,17l4,-4M283,51l-4,4"/></g>
+    <path d="M0,40 L150,40 Q190,40 200,62 L186,70 Q170,74 150,74 L120,76 L120,150 L340,150 L340,190 L0,190Z" fill="#8a8f86"/>
+    <path d="M120,150 L230,150" stroke="#1864ab" stroke-width="4"/>
+    <path d="M150,74 Q170,74 186,70" stroke="#5f645c" stroke-width="2" fill="none"/>
+    <g><path d="M150,148 l8,-14 l8,14Z" fill="#e8590c"/><path d="M154,148 l4,-8 l4,8Z" fill="#fcc419"/><path d="M146,149 h24" stroke="#5f645c" stroke-width="3"/></g>
+    <path d="M262,150 q10,10 0,20 q-10,10 0,20" stroke="#4dabf7" stroke-width="7" fill="none" opacity=".85"/>
+    <text x="8" y="30" fill="#1b2122">Rock face, ideally leaning out</text>
+    <text x="124" y="166" fill="#1864ab">Level floor at its foot</text>
+    <text x="272" y="168" fill="#1b2122">Brook</text></svg></div>`;
+  const shelterIntro=()=>({scene:{shel:1,water:1,cliff:1},view:()=>map.flyToBounds(L.latLngBounds(SH.map(h=>[h.lat,h.lon])).pad(.1),{duration:reduce?0:.8}),
+    html:`<h3>Part two: where could people have sheltered?</h3>
+    <p>A landowner on the ridge has a family story that missionaries once used caves around the lake. If people really did, they probably didn't crawl into a boulder pile. They'd want a <b>rock shelter</b>: a cliff that leans out a little, with a dry, flat floor underneath where you can sit, sleep and keep a fire going.</p>
+    ${shelterFig}
+    <p>Archaeologists find signs of people in rock shelters all over the Northeast, because they're the best natural roof around. So the laser map went looking for a different set of clues:</p>
     <ul class="clues">
-      <li>${icon('<path d="M8,32 L8,12 Q8,8 12,8 L32,8 L32,14 L14,14 L14,32Z" fill="#8a8f86"/><path d="M14,32 h20" stroke="#1864ab" stroke-width="3"/>')}<div><b>A rock face with level ground at its foot,</b> room to sit, sleep and make a fire, out of the wind.</div></li>
-      <li>${icon('<circle cx="20" cy="20" r="7" fill="#f59f00"/><g stroke="#f59f00" stroke-width="2.5"><path d="M20,5v5M20,30v5M5,20h5M30,20h5"/></g>')}<div><b>Facing the sun.</b> South-facing rock is warmer and drier than a north face.</div></li>
-      <li>${icon('<path d="M20,7 C14,17 11,21 11,26 a9,9 0 0,0 18,0 C29,21 26,17 20,7Z" fill="#4dabf7"/>')}<div><b>Close to water,</b> a stream or the lake.</div></li>
-      <li>${icon('<path d="M5,30 L16,16 L23,24 L28,19 L35,30Z" fill="#8a8f86"/><path d="M5,33 h30" stroke="#4dabf7" stroke-width="3"/>')}<div><b>Low on the slope,</b> nearer the lake and the old ways in and out. Spots beside today's roads are left out, since those faces are often road cuts.</div></li>
+      <li>${icon('<path d="M8,32 L8,12 Q8,8 12,8 L32,8 L32,14 L14,14 L14,32Z" fill="#8a8f86"/><path d="M14,32 h20" stroke="#1864ab" stroke-width="3"/>')}<div><b>A rock face over flat ground.</b> At least 5 m of rock, with nearly level ground right at its foot.</div></li>
+      <li>${icon('<circle cx="20" cy="20" r="7" fill="#f59f00"/><g stroke="#f59f00" stroke-width="2.5"><path d="M20,5v5M20,30v5M5,20h5M30,20h5"/></g>')}<div><b>Facing the sun.</b> A south-facing face soaks up warmth and dries out after rain. A north face stays cold and damp.</div></li>
+      <li>${icon('<path d="M20,7 C14,17 11,21 11,26 a9,9 0 0,0 18,0 C29,21 26,17 20,7Z" fill="#4dabf7"/>')}<div><b>Water close by.</b> A brook or the lake within a short walk.</div></li>
+      <li>${icon('<path d="M5,30 L16,16 L23,24 L28,19 L35,30Z" fill="#8a8f86"/><path d="M5,33 h30" stroke="#4dabf7" stroke-width="3"/>')}<div><b>Low and easy to reach,</b> close to the lake and the valley routes people traveled.</div></li>
     </ul>
-    <p>That found ${SH.length} sites, marked <b style="color:#1864ab">S1</b> to <b style="color:#1864ab">S${SH.length}</b>. They're a different set from the boulder-cave stops. Tap one to see why it was picked:</p>
-    <div class="chips">${SH.slice(0,8).map(h=>`<button type="button" data-sh="${h.srank}">S${h.srank}</button>`).join('')}</div>
-    <p class="mute">The laser map can't see whether a face actually overhangs, so these are leads to check on foot.</p>`,
-    after:()=>story.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const h=SH.find(x=>x.srank===+b.dataset.sh);map.flyTo([h.lat,h.lon],17.5,{duration:reduce?0:.7});setTimeout(()=>shMarkers[h.srank].openPopup(),reduce?0:750);if(mobile())document.getElementById('map').scrollIntoView({behavior:'smooth'})})});
+    <p>That turned up <b>${SH.length} sites</b>, the blue <b style="color:#1864ab">S</b> markers on the map. They're a separate list from the boulder-cave spots, and most sit lower on the ridge. Next, we'll visit the ${SHT.length} best, each in a different part of the ridge.</p>
+    <p class="mute">One catch: the laser map can't see whether a face actually leans out. These are places to go and look.</p>`});
+  const shName=h=>h.sun>=.85&&h.water_m<=60?'A sunny ledge beside a brook':h.sun>=.85?'A sun-facing ledge over level ground':h.water_m<=80?'A ledge with water close by':'A sheltered ledge low on the slope';
+  const shCrit=h=>{const v=x=>x>=.75?'✓':x>=.4?'~':'·';
+    const f=Math.min(1,(h.cliff_m-4)/12), lv=Math.max(0,Math.min(1,(20-h.slope)/12)), su=h.sun, wa=Math.max(0,Math.min(1,1-(h.water_m-50)/400)), lo=Math.max(0,Math.min(1,1-(h.above_lake_ft-400)/650));
+    return [['Rock face to shelter under',`${h.cliff_m} m tall`,f,v(f)],['Level ground at its foot',`${h.slope}° slope`,lv,v(lv)],
+      ['Faces the sun',su>=.85?'south':su>=.6?'SE / SW':su>=.4?'E / W':'north',su,v(su)],['Water close by',`${h.water_m} m away`,wa,v(wa)],['Low on the ridge',`${h.above_lake_ft} ft above lake`,lo,v(lo)]]};
+  const shLead=h=>{const p=[];
+    p.push(`A ${h.cliff_m} m rock face ${facing(h.sun)}, with ground at its base that's ${h.slope<=8?'nearly flat':'fairly gentle'} (${h.slope}°).`);
+    p.push(h.water_m<=60?`A brook runs about ${h.water_m} m away, close enough to fetch water without thinking about it.`:`The nearest mapped water is about ${h.water_m} m away, a short walk.`);
+    p.push(h.above_lake_ft<=250?`It's only ${h.above_lake_ft} ft above the lake, an easy climb from the shore.`:`It sits ${h.above_lake_ft} ft above the lake, partway up the ridge.`);
+    return p.join(' ')};
+  const shTip='If you go: stand at the foot of the face and look up. Does the rock lean out over you? Look for a dry patch of floor that stays out of the rain, and for soot-darkened rock overhead. If you see anything that looks old, such as charcoal, worked stone or carvings, leave it exactly where it is, note the spot, and report it to the Vermont Division for Historic Preservation.';
+  const shelterStop=k=>{const h=SHT[k];return {scene:{shel:1,water:1,parcels:1,cliff:1},view:()=>{map.flyTo([h.lat,h.lon],17.5,{duration:reduce?0:.9});
+      if(h.line)pline=L.polyline(h.line,{pane:'cand',color:'#fff',weight:3,dashArray:'6 5',opacity:.95}).addTo(map);
+      setTimeout(()=>{shMarkers[h.srank]?.getElement()?.classList.add('cur');shHL=h.srank},50)},
+    html:`<h3>${esc(shName(h))}</h3>
+      <p>${esc(shLead(h))}</p>
+      <div class="crit">${shCrit(h).map(r=>`<div class="crow"><span class="ok" style="color:#1864ab">${r[3]}</span><div>${r[0]}<div class="m"><i style="width:${Math.round(r[2]*100)}%;background:#1864ab"></i></div></div><span>${r[1]}</span></div>`).join('')}</div>
+      ${h.profile?`<div class="prof">${profileSVG(h.profile,'#1864ab')}</div><p class="mute" style="margin:2px 0 0">A side view along the dashed line on the map. Red is rock face; the blue dot is the spot at its foot.</p>`:''}
+      <div class="tip">${esc(shTip)}</div>
+      <dl class="facts">${h.owner?`<dt>Landowner</dt><dd>${esc(h.owner)}</dd>`:''}<dt>Town</dt><dd>${esc(h.town||'')}</dd><dt>Elevation</dt><dd>${h.ft.toLocaleString()} ft</dd><dt>Ranked</dt><dd>S${h.srank} of ${SH.length}</dd></dl>`}};
   const outro=()=>({scene:{cand:1,score:1,parcels:1,trails:1,shel:1},view:()=>map.flyToBounds(L.latLngBounds(T.map(t=>[t.lat,t.lon])).pad(.3),{duration:reduce?0:.8}),
     html:`<h3>Want to go look?</h3>
-    <p>Seven of the ${T.length} stops line one 2.2 km stretch of the Pond Mountain cliffs, so a single long afternoon along the base of the slope could cover most of them.</p>
+    <p>Seven of the ${T.length} cave stops line one 2.2 km stretch of the Pond Mountain cliffs, so a single long afternoon along the base of the slope could cover most of them. The shelter sites are spread out and lower down, so they make good short side trips.</p>
     <ul class="clues" style="gap:6px">
       <li>${icon('<path d="M20,6 L33,32 L7,32Z" fill="none" stroke="#e8590c" stroke-width="3"/><path d="M20,15 L20,24" stroke="#e8590c" stroke-width="3"/><circle cx="20" cy="28" r="1.8" fill="#e8590c"/>')}<div><b>Ask first.</b> Almost all of this is private land.${hasOwner?' Tap a property line to see who owns it.':''}</div></li>
       <li>${icon('<circle cx="20" cy="18" r="9" fill="none" stroke="#e8590c" stroke-width="3"/><path d="M11,30 h18" stroke="#e8590c" stroke-width="3"/>')}<div><b>Go when the leaves are down,</b> in late fall or early spring, so openings are easier to spot.</div></li>
@@ -975,13 +1008,15 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
     </ul>
     <p class="mute">Open "Explore the map yourself" below to turn on wetlands, trails and more.</p>`});
 
-  function clearHL(){if(hl){polyByRank[hl]?.setStyle({color:'#00e5ff',weight:1.5,fillOpacity:.1});markers[hl]?.getElement()?.classList.remove('cur');hl=null}if(pline){map.removeLayer(pline);pline=null}cancelAnimationFrame(anim);setAir(1)}
+  let shHL=null;
+  function clearHL(){if(shHL){shMarkers[shHL]?.getElement()?.classList.remove('cur');shHL=null}if(hl){polyByRank[hl]?.setStyle({color:'#00e5ff',weight:1.5,fillOpacity:.1});markers[hl]?.getElement()?.classList.remove('cur');hl=null}if(pline){map.removeLayer(pline);pline=null}cancelAnimationFrame(anim);setAir(1)}
   function render(){
     clearHL(); map.closePopup();
     let o;
     if(step<4)o=intros[step]();
     else if(step===N-1)o=outro();
-    else if(step===N-2)o=shelterStep();
+    else if(step===S0)o=shelterIntro();
+    else if(step>S0)o=shelterStop(step-S0-1);
     else{
       const c=T[step-4]; hl=c.rank;
       o={scene:{score:1,cand:1,parcels:1},view:()=>{map.flyTo([c.lat,c.lon],17.5,{duration:reduce?0:.9});
@@ -998,7 +1033,7 @@ Promise.all(['meta','parcels','roads_public','roads_private','trails','streams',
         ${c.flag?'<div class="warn">May be a road cut.</div>':''}
         <dl class="facts">${c.owner?`<dt>Landowner</dt><dd>${esc(c.owner)}</dd>`:''}<dt>Town</dt><dd>${esc(c.town||'')}</dd><dt>Elevation</dt><dd>${c.ft.toLocaleString()} ft</dd><dt>Ranked</dt><dd>#${c.rank} of 140</dd></dl>`};
     }
-    const label=step===0?'Welcome':step<4?`Background ${step} of 3`:step===N-1?'Wrap-up':step===N-2?'Shelter sites':`Stop ${step-3} of ${T.length}`;
+    const label=step===0?'Welcome':step<4?`Background ${step} of 3`:step===N-1?'Wrap-up':step===S0?'Part two: shelters':step>S0?`Shelter ${step-S0} of ${SHT.length}`:`Cave stop ${step-3} of ${T.length}`;
     story.innerHTML=`<div class="tstep"><span>${label}</span><span class="dots">${Array.from({length:N},(_,i)=>`<button type="button" aria-label="Go to step ${i+1}" class="${i===step?'on':''}" data-i="${i}"></button>`).join('')}</span></div>${o.html}
       <div class="tnav"><button type="button" id="tPrev" ${step===0?'disabled':''}>← Back</button><button type="button" class="pri" id="tNext">${step===0?'Start':step===N-1?'Start over':'Next →'}</button></div>`;
     setScene(o.scene); o.view(); o.after?.();
